@@ -28,7 +28,7 @@ class BackendDirective(NginxDirective):
         return f"__LISTEN__"
 
     def render(self):
-        return f"listen 443 quic={self.value} reuseport;"
+        return f"listen 443 quic={self.value} reuseport sndbuf=4m;"
 
 
 class CongestionControlDirective(NginxDirective):
