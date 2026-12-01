@@ -32,7 +32,6 @@ http {
         __QUIC_PMTUD_PKTS_BETWEEN_PROBES__
         __QUIC_PMTUD__
         __QUIC_MAX_SEND_UDP_PAYLOAD_SIZE__
-        __QUIC_ACTIVE_CONNECTION_ID_LIMIT__
 
         root /www;
     }

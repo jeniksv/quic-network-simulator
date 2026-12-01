@@ -57,12 +57,6 @@ class MaxSendUdpPayloadSizeDirective(NginxDirective):
     optional = True
 
 
-class ActiveConnectionIdLimitDirective(NginxDirective):
-    name = "quic_active_connection_id_limit"
-    default = 8
-    optional = True
-
-
 DIRECTIVE_TYPES = (
     BackendDirective,
     WorkerProcessesDirective,
@@ -71,5 +65,4 @@ DIRECTIVE_TYPES = (
     PmtudPktsBetweenProbesDirective,
     PmtudDirective,
     MaxSendUdpPayloadSizeDirective,
-    ActiveConnectionIdLimitDirective,
 )
