@@ -28,7 +28,7 @@ mkdir -p benchmark/certs benchmark/www
 openssl req -x509 -newkey rsa:2048 -nodes -days 365 \
     -keyout benchmark/certs/cert.key -out benchmark/certs/cert.crt \
     -subj /CN=server4 -addext subjectAltName=DNS:server4,DNS:server46
-truncate -s 10M benchmark/www/10M.bin
+for file in 1k 10k 100k 1M 10M 100M 1G; do truncate -s "$file" "benchmark/www/$file.bin"; done
 ```
 
 ## Run
