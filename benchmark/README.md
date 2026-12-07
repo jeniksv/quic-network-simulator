@@ -154,11 +154,13 @@ named after the entries in the input files and numbered from `r1`, containing:
 | `server/access.log`, `server/error.log` | NGINX logs |
 | `nginx-test.log` | Configuration validation output |
 | `compose.log` | Compose startup and shutdown output |
+| `resources.csv` | CPU, memory and UDP counters of the containers, sampled during the run; with `--counters` also the hardware counters of the server |
 | `result.json` | Configuration, scenario and workload names, scenario and client parameters, repetition number, run order, seed, exit codes of the containers, status and errors |
 
 The runner computes no statistics and does not copy the measurements:
-`client/h2load.json` is their only copy, and `result.json` records only what
-ran and whether it succeeded. Analysis reads both from the output directory.
+`client/h2load.json` is their only copy, `resources.csv` holds raw samples,
+and `result.json` records only what ran and whether it succeeded. Analysis
+reads them from the output directory.
 
 Each run validates its configuration with `nginx -t` in the server image, then
 runs Compose until a container exits, which stops the others. The run succeeds
@@ -174,6 +176,49 @@ failure does, to avoid starting another run over a leftover stack.
 
 The CLI exits with 0 when all runs succeed, 1 on failure, or 130 on Ctrl-C.
 
+## Resources
+
+While Compose runs, a thread of the runner samples every container from the
+host, without root:
+
+| Columns | Source |
+| --- | --- |
+| `cpu_usage_usec`, `cpu_user_usec`, `cpu_system_usec` | CPU time of the cgroup (`cpu.stat`) |
+| `cpu_some_usec` | Time that runnable processes of the cgroup waited for a CPU (`cpu.pressure`) |
+| `memory_current`, `memory_peak`, `memory_anon`, `memory_file`, `memory_kernel`, `memory_sock`, `page_faults` | Memory of the cgroup (`memory.current`, `memory.peak`, `memory.stat`) |
+| `udp_in_datagrams`, `udp_out_datagrams`, `udp_rcvbuf_errors`, `udp_sndbuf_errors` | UDP counters of the network namespace (`/proc/<pid>/net/snmp`) |
+
+It samples every 50 ms until the client starts, so that the last sample of the
+server and the simulator before the start of the client is the baseline of
+the run, then every second, and once more as soon as the client exits,
+before Compose stops the other containers and their cgroups are removed.
+`resources.csv` has a row `sample` or `end` for every container and sample,
+and a row `start` with the start of the client. The counters are cumulative
+since the start of each container. Run the runner on CPUs that the containers
+do not use, such as with `taskset -c 0,1 python3 benchmark/run.py`.
+
+`udp_sndbuf_errors` also counts the datagrams that `fq` drops, which the
+kernel reports to NGINX as sent.
+
+`--counters` adds counters of the server, counted for its cgroup on each of
+its CPUs with `perf_event_open` (x86_64): instructions in user and kernel
+mode, cycles, references to and misses of the last level cache, and context
+switches. `counters_multiplexed` is 1 when a CPU shared its counters among
+more events, so the values are too low. Counting a cgroup needs
+`kernel.perf_event_paranoid` of at most 0
+(`sudo sysctl kernel.perf_event_paranoid=0`), which the runner checks before
+the first run. On hybrid CPUs, every CPU counts the events of its own PMU.
+The last level cache of the E-cores of Lunar Lake is the L2 that the server
+shares with the client, so the misses of the server also depend on the
+client. With the counters, every context switch of the server costs about
+0.6–0.85 µs more, which adds to its CPU time but not to its instructions in
+user mode.
+
+Kernel work in interrupts is not in the CPU time of a container, and work on
+other CPUs is in none of its values: the datagrams for the server are
+received on the CPUs of the simulator, and the paced datagrams of the server
+leave from a timer.
+
 ## Package
 
 `runner` is an ordinary Python package in `benchmark/runner`. `run.py` parses
@@ -181,7 +226,9 @@ the input files, creates `NginxConf`, `Scenario` and `Workload` objects, and
 passes them to `Matrix`, which creates one `Cell` per combination and
 repetition, in the order in which they run. `Matrix.run()` invokes
 `Cell.run(compose)` for each of them, which writes its `result.json`.
-`DockerCompose` wraps the Compose CLI.
+`DockerCompose` wraps the Compose CLI. While Compose runs, `Sampler` reads
+the `Source` classes in `SOURCE_TYPES` for every `Container`, and `Counters`
+counts the events in `EVENT_TYPES` for the server.
 
 `NginxConf` resolves every directive from its configuration object or default,
 and fills the directive placeholders in the unchanged

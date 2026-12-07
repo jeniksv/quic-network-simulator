@@ -7,7 +7,8 @@ from .cell import Cell
 
 
 class Matrix:
-    def __init__(self, configs, scenarios, workloads, compose, directory, repetitions=1, seed=None):
+    def __init__(self, configs, scenarios, workloads, compose, directory, repetitions=1, seed=None,
+                 counters=False):
         if repetitions < 1:
             raise ValueError(f"Number of repetitions must be at least 1, got {repetitions}")
 
@@ -25,7 +26,7 @@ class Matrix:
         ]
         self.cells = [
             Cell(config, scenario, workload, repetition, run_order, self.seed,
-                 self.directory / config.name / scenario.name / workload.name / f"r{repetition}")
+                 self.directory / config.name / scenario.name / workload.name / f"r{repetition}", counters)
             for run_order, (config, scenario, workload, repetition) in enumerate(runs, 1)
         ]
 

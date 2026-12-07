@@ -2,11 +2,13 @@ import json
 from pathlib import Path
 import subprocess
 
+from .resources import Sampler
+
 SERVICES = ("client", "sim", "server")
 
 
 class Cell:
-    def __init__(self, nginx_conf, scenario, workload, repetition, run_order, seed, directory):
+    def __init__(self, nginx_conf, scenario, workload, repetition, run_order, seed, directory, counters=False):
         self.nginx_conf = nginx_conf
         self.scenario = scenario
         self.workload = workload
@@ -14,6 +16,7 @@ class Cell:
         self.run_order = run_order
         self.seed = seed
         self.directory = Path(directory).resolve()
+        self.counters = counters
         self.result = None
 
     def run(self, compose):
@@ -43,7 +46,12 @@ class Cell:
         try:
             self.nginx_conf.write(self.directory / "conf/nginx.conf")
             compose.validate(environment, self.directory)
-            compose.up(environment, self.directory)
+            sampler = Sampler(self.counters)
+            sampler.start()
+            try:
+                compose.up(environment, self.directory)
+            finally:
+                self.result["errors"] += sampler.stop(self.directory / "resources.csv")
 
             exit_codes = compose.exit_codes(environment)
             self.result["exit_codes"] = {service: exit_codes.get(service) for service in SERVICES}

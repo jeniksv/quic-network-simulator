@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sys
 
-from runner import DockerCompose, Matrix, NginxConf, Scenario, Workload
+from runner import Counters, DockerCompose, Matrix, NginxConf, Scenario, Workload
 
 
 def load(path, kind, field=None, default_name=None):
@@ -52,6 +52,9 @@ def main():
                         help="How many times every cell runs (default: 1)")
     parser.add_argument("--seed", type=int,
                         help="Seed of the random order of configurations (default: random)")
+    parser.add_argument("--counters", action="store_true",
+                        help="Count the instructions, cycles, cache references and misses and context "
+                             "switches of the server (needs kernel.perf_event_paranoid <= 0)")
     parser.add_argument("--defaults", type=Path, default=benchmark / "defaults.env")
     parser.add_argument("--output", type=Path,
                         default=benchmark / "results" / datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-%f"),
@@ -65,8 +68,11 @@ def main():
                    for name, entry in load(args.configs, "configuration", default_name="config")]
         workloads = [Workload(name, entry["client_params"])
                      for name, entry in load(args.workloads, "workload", "client_params")]
+        if args.counters:
+            Counters.check()
         compose = DockerCompose(benchmark.parent / "docker-compose.yml", args.defaults)
-        matrix = Matrix(configs, scenarios, workloads, compose, args.output, args.repetitions, args.seed)
+        matrix = Matrix(configs, scenarios, workloads, compose, args.output, args.repetitions, args.seed,
+                        args.counters)
 
         return 0 if matrix.run() else 1
     except KeyboardInterrupt:
