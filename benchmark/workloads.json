@@ -9,7 +9,7 @@
   },
   {
     "name": "multiplexed-1k",
-    "client_params": "-n1024 -c1 -m16 --alpn-list=h3 https://server4/1k.bin"
+    "client_params": "-n512 -c1 -m16 --alpn-list=h3 https://server4/1k.bin"
   },
   {
     "name": "multiplexed-1M",
@@ -17,7 +17,7 @@
   },
   {
     "name": "connections-1k",
-    "client_params": "-n1024 -c16 -m1 --alpn-list=h3 https://server4/1k.bin"
+    "client_params": "-n512 -c16 -m1 --alpn-list=h3 https://server4/1k.bin"
   },
   {
     "name": "connections-1M",
