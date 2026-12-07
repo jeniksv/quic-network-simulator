@@ -2,7 +2,7 @@ FROM debian:trixie-slim AS build
 
 ARG OPENSSL_VERSION=3.5.0
 ARG NGHTTP3_VERSION=v1.12.0
-ARG NGTCP2_VERSION=v1.16.0
+ARG NGTCP2_COMMIT=bee88ca23bc2394a49521806ade5a56e12cc2573
 ARG NGHTTP2_VERSION=v1.69.0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -34,8 +34,10 @@ RUN git clone --depth 1 -b "${NGHTTP3_VERSION}" https://github.com/ngtcp2/nghttp
  && autoreconf -i && ./configure --prefix=/usr/local --enable-lib-only --disable-shared \
  && make -j"$(nproc)" && make install
 
-RUN git clone --depth 1 -b "${NGTCP2_VERSION}" https://github.com/ngtcp2/ngtcp2 \
- && cd ngtcp2 && git submodule update --init --depth 1 \
+RUN git init ngtcp2 && cd ngtcp2 \
+ && git remote add origin https://github.com/ngtcp2/ngtcp2.git \
+ && git fetch --depth 1 origin ${NGTCP2_COMMIT} && git checkout --detach FETCH_HEAD \
+ && git submodule update --init --depth 1 \
  && autoreconf -i && ./configure --prefix=/usr/local --enable-lib-only --with-openssl --disable-shared \
  && make -j"$(nproc)" && make install
 
